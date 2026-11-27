@@ -1,7 +1,7 @@
 #!/bin/bash
 
 app_name=shipping
-MYSQL_HOST=mysql.daws90s.shop
+MYSQL_HOST=mysql.kothapalli.pro
 source ./common.sh
 check_root
 

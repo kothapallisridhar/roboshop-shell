@@ -1,20 +1,55 @@
 #!/bin/bash
 
-AMI_ID="ami-09c813fb71547fc4f"
-SG_ID="sg-07a2609d1c0f0371e"
-INSTANCES=("mongodb" "redis" "mysql" "rabbitmq" "catalogue" "user" "cart" "shipping" "payment" "dispatch" "frontend")
-ZONE_ID="Z077826334FVOM0FDQHQF"
-DOMAIN_NAME="adevops.shop"
+AMI_ID="ami-0055977a6e828a4f4"
+ZONE_ID="Z05855511ZBOMUYK6KTI4"
+DOMAIN_NAME="kothapalli.pro"
 
 for instance in ${INSTANCES[@]}
 do 
-    INSTANCE_ID=$(aws ec2 run-instances --image-id ami-09c813fb71547fc4f --instance-type t2.micro --security-group-ids sg-07a2609d1c0f0371e --tag-specifications "ResourceType=instance,Tags=[{Key=Name, Value=$instance}]" --query "Instances[0].InstanceId" --output text) 
-    if [ $instance != "frontend" ]
-    then
-        IP=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID --query "Reservations[0].Instances[0].PrivateIpAddress" --output text)
+    echo "Launching instance: $instance"
+    INSTANCE_ID=$(aws ec2 run-instances --image-id ami-0055977a6e828a4f4  \
+        --instance-type t3.micro \
+        --security-groups "roboshop-common" "roboshop-$instance" \
+        --tag-specifications "ResourceType=instance,Tags=[{Key=Name, Value=$instance}]" \
+        --query "Instances[0].InstanceId" \
+        --output text) 
+    echo "Instance ID: $INSTANCE_ID"  
+
+    if [ $instance == 'frontend']; then
+        IP=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID \
+          query 'Reservations[*].Instances[*].PublicIpAddress' \
+          --output text
+        )
+        R53_RECORD="$DOMAIN_NAME"
     else 
-        IP=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID --query "Reservations[0].Instances[0].PublicIpAddress" --output text)
-    fi  
-    echo "$instance IP address: $IP"  
+                IP=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID \
+          query 'Reservations[*].Instances[*].PrivateIpAddress' \
+          --output text
+        )
+        R53_RECORD="$instance.$DOMAIN_NAME"
+    fi
+        #### Updating R53 Record ####
+    aws route53 change-resource-record-sets \
+    --hosted-zone-id $ZONE_ID \
+    --change-batch '
+        {
+            "Comment": "Update A record to new IP",
+            "Changes": [
+                {
+                    "Action": "UPSERT",
+                    "ResourceRecordSet": {
+                        "Name": "'$R53_RECORD'",
+                        "Type": "A",
+                        "TTL": 1,
+                        "ResourceRecords": [
+                            {
+                                "Value": "'$IP'"
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    '
 done
 

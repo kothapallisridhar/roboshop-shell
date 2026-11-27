@@ -4,7 +4,7 @@ AMI_ID="ami-0055977a6e828a4f4"
 ZONE_ID="Z05855511ZBOMUYK6KTI4"
 DOMAIN_NAME="kothapalli.pro"
 
-for instance in ${INSTANCES[@]}
+for instance in $@
 do 
     echo "Launching instance: $instance"
     INSTANCE_ID=$(aws ec2 run-instances --image-id ami-0055977a6e828a4f4  \

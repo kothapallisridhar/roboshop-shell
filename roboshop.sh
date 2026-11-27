@@ -5,30 +5,33 @@ ZONE_ID="Z05855511ZBOMUYK6KTI4"
 DOMAIN_NAME="kothapalli.pro"
 
 for instance in $@
-do 
+do
     echo "Launching instance: $instance"
-    INSTANCE_ID=$(aws ec2 run-instances --image-id ami-0055977a6e828a4f4  \
+    INSTANCE_ID=$(aws ec2 run-instances \
+        --image-id ami-0220d79f3f480ecf5 \
         --instance-type t3.micro \
         --security-groups "roboshop-common" "roboshop-$instance" \
-        --tag-specifications "ResourceType=instance,Tags=[{Key=Name, Value=$instance}]" \
-        --query "Instances[0].InstanceId" \
-        --output text) 
-    echo "Instance ID: $INSTANCE_ID"  
+        --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=roboshop-$instance}]" \
+        --query 'Instances[0].InstanceId' \
+        --output text
+    )
+    echo "Instance ID: $INSTANCE_ID"
 
-    if [ $instance == 'frontend' ]; then
+    if [ $instance == "frontend" ]; then
         IP=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID \
-          query 'Reservations[*].Instances[*].PublicIpAddress' \
-          --output text
+         --query 'Reservations[*].Instances[*].PublicIpAddress' \
+         --output text
         )
         R53_RECORD="$DOMAIN_NAME"
-    else 
-                IP=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID \
-          query 'Reservations[*].Instances[*].PrivateIpAddress' \
-          --output text
+    else
+        IP=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID \
+         --query 'Reservations[*].Instances[*].PrivateIpAddress' \
+         --output text
         )
         R53_RECORD="$instance.$DOMAIN_NAME"
     fi
-        #### Updating R53 Record ####
+    
+    #### Updating R53 Record ####
     aws route53 change-resource-record-sets \
     --hosted-zone-id $ZONE_ID \
     --change-batch '
@@ -51,5 +54,5 @@ do
             ]
         }
     '
-done
 
+done
